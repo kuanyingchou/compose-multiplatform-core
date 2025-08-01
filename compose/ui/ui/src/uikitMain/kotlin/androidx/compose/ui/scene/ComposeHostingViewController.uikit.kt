@@ -61,6 +61,7 @@ import androidx.compose.ui.window.MetalRedrawer
 import androidx.compose.ui.window.MetalView
 import androidx.compose.ui.window.ViewControllerLifecycleDelegate
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import kotlin.coroutines.CoroutineContext
 import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
@@ -532,6 +533,7 @@ internal class ComposeHostingViewController(
             LocalLifecycleOwner provides lifecycleOwner,
             LocalInternalViewModelStoreOwner provides lifecycleOwner,
             LocalBackGestureDispatcher provides backGestureDispatcher,
+            LocalNavigationEventDispatcherOwner provides backGestureDispatcher,
             LocalSaveableStateRegistry provides savableStateRegistry,
             content = content
         )

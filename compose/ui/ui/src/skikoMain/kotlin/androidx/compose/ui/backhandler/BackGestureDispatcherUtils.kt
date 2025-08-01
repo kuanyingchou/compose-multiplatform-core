@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.width
+import androidx.navigationevent.NavigationEvent
 
 internal fun BackGestureDispatcher.handleBackKeyEvent(
     event: KeyEvent,
@@ -69,3 +70,29 @@ internal fun backEventCompat(
         }
     )
 }
+
+@OptIn(ExperimentalComposeUiApi::class)
+internal fun navigationEvent(
+    eventOffset: Offset,
+    leftEdge: Boolean,
+    touch: DpOffset,
+    bounds: DpRect
+): NavigationEvent {
+    val progress = if (leftEdge) {
+        touch.x / bounds.width
+    } else {
+        (bounds.width - touch.x) / bounds.width
+    }
+    return NavigationEvent(
+        touchX = eventOffset.x,
+        touchY = eventOffset.y,
+        progress = progress,
+        swipeEdge = if (leftEdge) {
+            NavigationEvent.EDGE_LEFT
+        } else {
+            NavigationEvent.EDGE_RIGHT
+        },
+        frameTimeMillis = 0 //todo
+    )
+}
+

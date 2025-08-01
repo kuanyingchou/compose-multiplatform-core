@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.asDpOffset
 import androidx.compose.ui.unit.asDpRect
 import androidx.compose.ui.unit.toOffset
+import androidx.navigationevent.NavigationEvent
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.NavigationEventInputHandler
 import kotlin.math.abs
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CPointed
@@ -53,10 +56,14 @@ internal class UIKitBackGestureDispatcher(
     density: Density,
     getTopLeftOffsetInWindow: () -> IntOffset
 ) : BackGestureDispatcher() {
+
+    private val uiKitInputHandler = NavigationEventInputHandler(navigationEventDispatcher)
+
     private val iosGestureHandler = UiKitScreenEdgePanGestureHandler(
         density = density,
         getTopLeftOffsetInWindow = getTopLeftOffsetInWindow,
-        getListener = { activeListener }
+        getListener = { activeListener },
+        inputHandler = uiKitInputHandler
     )
 
     private val leftEdgePanGestureRecognizer = UIKitBackGestureRecognizer(
@@ -64,7 +71,7 @@ internal class UIKitBackGestureDispatcher(
         action = NSSelectorFromString(UiKitScreenEdgePanGestureHandler::handleEdgePan.name + ":")
     ).apply {
         edges = UIRectEdgeLeft
-        enabled = activeListener != null
+        enabled = true // todo: activeListener != null
     }
 
     private val rightEdgePanGestureRecognizer = UIKitBackGestureRecognizer(
@@ -72,7 +79,7 @@ internal class UIKitBackGestureDispatcher(
         action = NSSelectorFromString(UiKitScreenEdgePanGestureHandler::handleEdgePan.name + ":")
     ).apply {
         edges = UIRectEdgeRight
-        enabled = activeListener != null
+        enabled = true // todo: activeListener != null
     }
 
     override fun activeListenerChanged() {
@@ -125,9 +132,21 @@ internal class UIKitBackGestureDispatcher(
 private class UiKitScreenEdgePanGestureHandler(
     private val density: Density,
     private val getTopLeftOffsetInWindow: () -> IntOffset,
-    private val getListener: () -> BackGestureListener?
+    private val getListener: () -> BackGestureListener?,
+    private val inputHandler: NavigationEventInputHandler
 ) : NSObject() {
     private var listener: BackGestureListener? = null
+
+    private fun getBackEvent(recognizer: UIScreenEdgePanGestureRecognizer, view: UIView): BackEventCompat {
+        val touch = recognizer.locationOfTouch(0u, view).asDpOffset()
+        val eventOffset = touch.toOffset(density) - getTopLeftOffsetInWindow().toOffset()
+        return backEventCompat(
+            eventOffset = eventOffset,
+            leftEdge = recognizer.edges == UIRectEdgeLeft,
+            touch = touch,
+            bounds = view.bounds.asDpRect()
+        )
+    }
 
     @ObjCAction
     fun handleEdgePan(recognizer: UIScreenEdgePanGestureRecognizer) {
@@ -136,19 +155,13 @@ private class UiKitScreenEdgePanGestureHandler(
             UIGestureRecognizerStateBegan -> {
                 listener = getListener()
                 listener?.onStarted()
+                inputHandler.sendOnStarted(getBackEvent(recognizer, view).toNavigationEvent())
             }
 
             UIGestureRecognizerStateChanged -> {
-                val touch = recognizer.locationOfTouch(0u, view).asDpOffset()
-                val eventOffset = touch.toOffset(density) - getTopLeftOffsetInWindow().toOffset()
-                val event = backEventCompat(
-                    eventOffset = eventOffset,
-                    leftEdge = recognizer.edges == UIRectEdgeLeft,
-                    touch = touch,
-                    bounds = view.bounds.asDpRect()
-                )
-
-                listener?.onProgressed(event)
+                val backEvnet = getBackEvent(recognizer, view)
+                listener?.onProgressed(backEvnet)
+                inputHandler.sendOnProgressed(backEvnet.toNavigationEvent())
             }
 
             UIGestureRecognizerStateEnded -> {
@@ -162,13 +175,25 @@ private class UiKitScreenEdgePanGestureHandler(
                                 if (edge == UIRectEdgeLeft) this@velocity.x else -this@velocity.x
                             when {
                                 //if movement is fast in the right direction
-                                velX > BACK_GESTURE_VELOCITY -> listener?.onCompleted()
+                                velX > BACK_GESTURE_VELOCITY -> {
+                                    listener?.onCompleted()
+                                    inputHandler.sendOnCompleted()
+                                }
                                 //if movement is backward
-                                velX < -10 -> listener?.onCancelled()
+                                velX < -10 -> {
+                                    listener?.onCancelled()
+                                    inputHandler.sendOnCancelled()
+                                }
                                 //if there is no movement, or the movement is slow,
                                 //but the touch is already more than BACK_GESTURE_SCREEN_SIZE
-                                abs(x) >= size.width * BACK_GESTURE_SCREEN_SIZE -> listener?.onCompleted()
-                                else -> listener?.onCancelled()
+                                abs(x) >= size.width * BACK_GESTURE_SCREEN_SIZE -> {
+                                    listener?.onCompleted()
+                                    inputHandler.sendOnCompleted()
+                                }
+                                else -> {
+                                    listener?.onCancelled()
+                                    inputHandler.sendOnCancelled()
+                                }
                             }
                         }
                     }
@@ -179,14 +204,21 @@ private class UiKitScreenEdgePanGestureHandler(
             UIGestureRecognizerStateCancelled -> {
                 listener?.onCancelled()
                 listener = null
+                inputHandler.sendOnCancelled()
             }
 
             UIGestureRecognizerStateFailed -> {
                 listener?.onCancelled()
                 listener = null
+                inputHandler.sendOnCancelled()
             }
         }
     }
+}
+
+// todo: use the version from NE.
+fun BackEventCompat.toNavigationEvent(): NavigationEvent {
+    return NavigationEvent(touchX, touchY, progress, swipeEdge)
 }
 
 /**

@@ -67,6 +67,7 @@ import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.KeyEvent as AwtKeyEvent
 import java.awt.event.MouseEvent as AwtMouseEvent
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import java.awt.event.WindowListener
@@ -582,6 +583,7 @@ private fun ProvideContainerCompositionLocals(
         LocalSaveableStateRegistry provides saveableStateRegistry,
         LocalInternalViewModelStoreOwner provides composeContainer,
         LocalBackGestureDispatcher provides backGestureDispatcher,
+        LocalNavigationEventDispatcherOwner provides backGestureDispatcher,
         content = content,
     )
 }

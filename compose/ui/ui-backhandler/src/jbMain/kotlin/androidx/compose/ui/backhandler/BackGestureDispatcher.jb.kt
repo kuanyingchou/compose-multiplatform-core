@@ -17,6 +17,8 @@
 package androidx.compose.ui.backhandler
 
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -58,7 +60,10 @@ interface BackGestureListener {
  * remove listeners and maintains information about the currently active listener.
  */
 @ExperimentalComposeUiApi
-open class BackGestureDispatcher {
+open class BackGestureDispatcher: NavigationEventDispatcherOwner {
+
+    override val navigationEventDispatcher = NavigationEventDispatcher()
+
     private val listeners = mutableListOf<BackGestureListener>()
     protected val activeListener: BackGestureListener?
         get() = listeners.findLast { it.enabled }

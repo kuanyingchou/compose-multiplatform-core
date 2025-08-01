@@ -22,10 +22,38 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.NavigationEventInputHandler
 
 @OptIn(ExperimentalComposeUiApi::class)
 internal class DesktopBackGestureDispatcher : BackGestureDispatcher() {
+    private val desktopInputHandler = NavigationEventInputHandler(navigationEventDispatcher)
+
+    private val delegateListener = object: BackGestureListener {
+        override var enabled = true
+        override var active = true
+
+        override fun onStarted() {
+            activeListener?.onStarted()
+        }
+
+        override fun onProgressed(event: BackEventCompat) {
+            activeListener?.onProgressed(event)
+        }
+
+        override fun onCancelled() {
+            activeListener?.onCancelled()
+        }
+
+        override fun onCompleted() {
+            activeListener?.onCompleted()
+            desktopInputHandler.sendOnCompleted()
+        }
+
+    }
+
     fun onKeyEvent(event: KeyEvent): Boolean {
-        return handleBackKeyEvent(event, activeListener)
+        return handleBackKeyEvent(event, delegateListener)
     }
 }
